@@ -1,3 +1,4 @@
+import type { ActorScaffoldResult } from "./actor-scaffold.js";
 import {
   CIRCLE_FAUCET_URL,
   formatUsdcDecimal,
@@ -420,6 +421,17 @@ export function formatEscrowReclaimText(
   ].join("\n");
 }
 
+export function formatActorInitText(result: ActorScaffoldResult): string {
+  return [
+    `FACET Actor Initialized (${result.manifest.name}@${result.manifest.version})`,
+    `  Directory : ${result.dir}`,
+    `  Title     : ${result.manifest.title}`,
+    `  Egress    : ${result.manifest.network?.egress ?? "PUBLIC_HTTP"}`,
+    `  Files     : ${result.files.join(", ")}`,
+    "  Next      : Push to GitHub and build in FACET Actor Studio.",
+  ].join("\n");
+}
+
 export function formatCliHelpText(): string {
   return [
     "FACET CLI (@facet-aex/cli)",
@@ -442,6 +454,7 @@ export function formatCliHelpText(): string {
     "  escrow reclaim <run-id> [--profile <name>] [--contract <addr>] [--rpc-url <url>]",
     "  mcp config <codex|claude|antigravity> [--profile <name>] [--origin <url>] [--mcp-version <semver>]",
     "  mcp install <codex|claude|antigravity> [--profile <name>] [--origin <url>] [--mcp-version <semver>]",
+    "  actor init [dir] [--name <kebab>] [--title <title>]",
     "  publish-actor --file <actor-manifest.json> [--origin <url>]",
     "",
     "Global Options:",

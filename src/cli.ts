@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -14,6 +15,7 @@ import {
   buildFacetMcpSpec,
   defaultPolicyStorePath,
   defaultSpendLedgerPath,
+  formatActorInitText,
   formatCliHelpText,
   formatEscrowReclaimText,
   formatEscrowStatusText,
@@ -46,6 +48,7 @@ import {
   redactSecrets,
   renderMcpConfigSnippet,
   resolveProfileName,
+  scaffoldActorProject,
   type EscrowRpcClient,
   type FacetType,
   type FujiRpcClient,
@@ -314,6 +317,40 @@ export async function runCli(
       }
       stderr(
         "Usage: facet spend history [--profile <name>] [--status SETTLED|PENDING|RELEASED|FAILED] [--day YYYY-MM-DD] [--provider <provider>] [--facet <facet-name>] [--version <semver>] [--json]",
+      );
+      return 1;
+    }
+
+    if (command === "actor") {
+      const [subcommand, ...subRest] = rest;
+      if (subcommand === "init") {
+        let dirArg = ".";
+        for (let i = 0; i < subRest.length; i += 1) {
+          const token = subRest[i]!;
+          if (token === "--name" || token === "--title") {
+            i += 1;
+            continue;
+          }
+          if (!token.startsWith("--")) {
+            dirArg = token;
+            break;
+          }
+        }
+        const derivedName = basename(resolve(dirArg))
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/gu, "-")
+          .replace(/^-+|-+$/gu, "");
+        const nameArg = argValue(subRest, "--name") ?? derivedName;
+        const titleArg = argValue(subRest, "--title");
+        const result = await scaffoldActorProject(dirArg, {
+          name: nameArg,
+          ...(titleArg !== undefined ? { title: titleArg } : {}),
+        });
+        emit(result, () => formatActorInitText(result));
+        return 0;
+      }
+      stderr(
+        "Usage: facet actor init [dir] [--name <kebab>] [--title <title>] [--json]",
       );
       return 1;
     }

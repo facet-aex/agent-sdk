@@ -84,6 +84,25 @@ export {
   type SpendLedgerErrorCode,
 } from "./spend-ledger.js";
 export {
+  ActorScaffoldError,
+  DEFAULT_ACTOR_DOCKERFILE,
+  DEFAULT_ACTOR_EGRESS,
+  DEFAULT_ACTOR_MEMORY_MB,
+  DEFAULT_ACTOR_TIMEOUT_SEC,
+  MAX_ACTOR_MEMORY_MB,
+  MAX_ACTOR_TIMEOUT_SEC,
+  MIN_ACTOR_MEMORY_MB,
+  MIN_ACTOR_TIMEOUT_SEC,
+  scaffoldActorProject,
+  validateActorManifest,
+  type ActorEgressMode,
+  type ActorManifestV2,
+  type ActorScaffoldErrorCode,
+  type ActorScaffoldResult,
+  type ScaffoldActorOptions,
+} from "./actor-scaffold.js";
+export {
+  formatActorInitText,
   formatCliHelpText,
   formatEscrowReclaimText,
   formatEscrowStatusText,
