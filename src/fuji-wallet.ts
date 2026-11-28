@@ -24,7 +24,7 @@ export const CIRCLE_FAUCET_URL = "https://faucet.circle.com/" as const;
 export const FACET_LEGACY_FEE_SPLIT_V1_ADDRESS =
   "0xc50cb5d5ff6c71eb1b065971c198a9edb0ecff06" as const;
 export const FACET_FEE_SPLIT_ADDRESS =
-  "0xe2bdc50353340574dc397a370d9478da6263d423" as const;
+  "0xde81240b938d659760e8009428fce01fe8526663" as const;
 export const FACET_ACTOR_REGISTRY_ADDRESS =
   "0xc37c12bcd53a4ba5fd33870cecc74a4ba601e3a2" as const;
 export const FACET_RECEIPT_LOG_ADDRESS =
