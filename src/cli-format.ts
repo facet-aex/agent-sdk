@@ -1,5 +1,6 @@
 import {
-  formatFusdAtomic,
+  CIRCLE_FAUCET_URL,
+  formatUsdcDecimal,
   type EscrowReclaimResult,
   type EscrowStateSnapshot,
   type FujiWalletStatus,
@@ -18,9 +19,9 @@ import type { WalletCreateResult, WalletImportResult } from "./wallet-store.js";
 function formatAtomicWithSymbol(atomic: string): string {
   try {
     const parsed = parseNonNegativeAtomic(atomic);
-    return `${formatFusdAtomic(parsed)} fUSD (${atomic} atomic)`;
+    return `${formatUsdcDecimal(parsed)} USDC`;
   } catch {
-    return `${atomic} atomic`;
+    return `${atomic} USDC`;
   }
 }
 
@@ -57,7 +58,7 @@ export function formatWalletCreateText(
     `  Address : ${result.address}`,
     `  Network : Avalanche (${result.chainId} / ${result.network})`,
     `  Storage : Protected OS credential store (private key never displayed)`,
-    `  Next    : Fund with Avalanche fUSD via /faucet on FACET, then run \`facet wallet status\``,
+    `  Next    : Fund with test USDC at ${CIRCLE_FAUCET_URL}, then run \`facet wallet status\``,
   ].join("\n");
 }
 
@@ -81,7 +82,7 @@ export function formatWalletStatusText(
     `FACET Wallet Status (profile: ${profile})`,
     `  Address : ${status.address}`,
     `  Network : Avalanche (${status.chainId} / ${status.network})`,
-    `  Balance : ${status.balanceFormatted} ${status.symbol} (${status.balanceAtomic} atomic)`,
+    `  Balance : ${status.balanceFormatted} ${status.symbol}`,
     `  Asset   : ${status.assetAddress}`,
     `  Note    : ${status.fundingNote}`,
   ].join("\n");
@@ -317,7 +318,7 @@ export function formatPolicyShowText(
       `- [${badge}] ${policy.provider}/${policy.facetName}@${policy.version}  [${policy.facetType}] (${policy.facetDisplayName})`,
     );
     lines.push(
-      `  Price: ${pricingSummary} | Max/Run: ${policy.maxPerRunAtomic} | Daily Cap: ${policy.dailyCapAtomic}`,
+      `  Price: ${pricingSummary} | Max/Run: ${formatAtomicWithSymbol(policy.maxPerRunAtomic)} | Daily Cap: ${formatAtomicWithSymbol(policy.dailyCapAtomic)}`,
     );
     lines.push(`  Pay To: ${policy.providerPayTo}`);
     lines.push(
@@ -395,7 +396,7 @@ export function formatEscrowStatusText(snapshot: EscrowStateSnapshot): string {
     `  Contract : ${snapshot.contractAddress}`,
     `  Payer    : ${snapshot.payer}`,
     `  Provider : ${snapshot.creatorPayTo}`,
-    `  Locked   : ${formatFusdAtomic(BigInt(snapshot.maxAmountAtomic))} fUSD (${snapshot.maxAmountAtomic} atomic)`,
+    `  Locked   : ${formatUsdcDecimal(BigInt(snapshot.maxAmountAtomic))} USDC`,
   ];
   if (snapshot.expiresAtIso) {
     lines.push(
@@ -412,7 +413,7 @@ export function formatEscrowReclaimText(
     "Reclaimed Expired Avalanche Escrow",
     `  Run ID   : ${result.runId}`,
     `  Contract : ${result.contractAddress}`,
-    `  Returned : ${formatFusdAtomic(BigInt(result.refundAmountAtomic))} fUSD -> ${result.payer}`,
+    `  Returned : ${formatUsdcDecimal(BigInt(result.refundAmountAtomic))} USDC -> ${result.payer}`,
     `  Tx Hash  : ${result.txHash}`,
     `  Explorer : https://testnet.snowtrace.io/tx/${result.txHash}`,
     `  Ledger   : ${result.ledgerReleased} pending reservation(s) released`,
@@ -432,7 +433,7 @@ export function formatCliHelpText(): string {
     "  wallet status [--profile <name>]",
     "  search [query] [--type API|ACTOR|AGENT] [--category <slug>] [--origin <url>]",
     "  inspect (<provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>]",
-    "  policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run <atomic>] [--daily-cap <atomic>] [--expires <ISO8601>] [--profile <name>]",
+    "  policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run <usdc>] [--daily-cap <usdc>] [--expires <ISO8601>] [--profile <name>]",
     "  policy show [--provider <provider>] [--facet <provider/facet-name|facet-name>] [--version <semver>] [--profile <name>]",
     "  policy revoke (([--provider <provider>] --facet <provider/facet-name|facet-name>) [--version <semver>] | --all) [--profile <name>]",
     "  policy prune [--provider <provider>] [--facet <provider/facet-name|facet-name>] [--version <semver>] [--all] [--profile <name>]",

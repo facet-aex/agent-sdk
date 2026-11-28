@@ -103,7 +103,7 @@ describe("SpendLedger & Task B6 spend history", () => {
     expect(summary.summary.settledCount).toBe(1);
     expect(summary.summary.pendingCount).toBe(1);
     expect(summary.summary.totalSettledAtomic).toBe("1000");
-    expect(summary.summary.totalSettledFormatted).toBe("0.001000");
+    expect(summary.summary.totalSettledFormatted).toBe("0.001");
     expect(summary.invoices[0]?.status).toBe("PENDING");
     expect(summary.invoices[0]?.receiptSnowtraceUrl).toBeUndefined();
 
@@ -113,7 +113,7 @@ describe("SpendLedger & Task B6 spend history", () => {
     expect(settledInvoice.facetDisplayName).toBe("Echo Actor");
     expect(settledInvoice.version).toBe("1.0.0");
     expect(settledInvoice.facetType).toBe("ACTOR");
-    expect(settledInvoice.amountFormatted).toBe("0.001000");
+    expect(settledInvoice.amountFormatted).toBe("0.001");
     expect(settledInvoice.paymentSnowtraceUrl).toBe(`${SNOWTRACE_TX_BASE}${paymentTx}`);
     expect(settledInvoice.receiptSnowtraceUrl).toBe(`${SNOWTRACE_TX_BASE}${receiptTx}`);
 
@@ -127,7 +127,9 @@ describe("SpendLedger & Task B6 spend history", () => {
     );
     expect(textCode).toBe(0);
     expect(cliTextOut[0]).toContain("FACET Spend History (profile: default)");
-    expect(cliTextOut[0]).toContain("0.001000 fUSD (1000 atomic)");
+    expect(cliTextOut[0]).toContain("0.001 USDC");
+    expect(cliTextOut[0]).not.toMatch(/\bfusd\b/iu);
+    expect(cliTextOut[0]).not.toMatch(/\batomic\b/iu);
     expect(cliTextOut[0]).toContain(`${SNOWTRACE_TX_BASE}${receiptTx}`);
     expect(() => JSON.parse(cliTextOut[0]!)).toThrow();
 
@@ -204,8 +206,9 @@ describe("SpendLedger & Task B6 spend history", () => {
       stdout: (line) => out.push(line),
     });
     expect(code).toBe(0);
-    expect(out[0]).toContain("Settled: 1 (0.000500 fUSD)");
-    expect(out[0]).toContain("0.000500 fUSD (500 atomic)");
+    expect(out[0]).toContain("Settled: 1 (0.0005 USDC)");
+    expect(out[0]).toContain("0.0005 USDC");
+    expect(out[0]).not.toMatch(/\batomic\b/iu);
   });
 
   it("prevents concurrent OS processes from overspending the same daily cap", async () => {
@@ -387,11 +390,13 @@ describe("SpendLedger & Task B6 spend history", () => {
 
     const text = formatSpendHistoryText("staging", report);
     expect(text).toContain("PAY_PER_RESULT");
-    expect(text).toContain("0.005000 fUSD (5000 atomic)");
-    expect(text).toContain("0.003500 fUSD (3500 atomic)");
+    expect(text).toContain("0.005 USDC");
+    expect(text).toContain("0.0035 USDC");
     expect(text).toContain("items: 3");
     expect(text).toContain("items: 0");
     expect(text).toContain(`${SNOWTRACE_TX_BASE}${depositTx1}`);
     expect(text).not.toMatch(/\bfuji\b/iu);
+    expect(text).not.toMatch(/\bfusd\b/iu);
+    expect(text).not.toMatch(/\batomic\b/iu);
   });
 });

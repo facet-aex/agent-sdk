@@ -39,6 +39,7 @@ import {
   isValidSemver,
   isValidUsername,
   parseFacetRef,
+  parseUsdcToAtomic,
   readEscrowState,
   readFujiWalletStatus,
   reclaimExpiredEscrow,
@@ -349,7 +350,7 @@ export async function runCli(
 
         if (!facetArg) {
           stderr(
-            "Usage: facet policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run 1000] [--daily-cap 10000] [--expires <ISO8601>] [--profile <name>] [--json]",
+            "Usage: facet policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run <usdc>] [--daily-cap <usdc>] [--expires <ISO8601>] [--profile <name>] [--json]",
           );
           return 1;
         }
@@ -357,6 +358,28 @@ export async function runCli(
           throw new Error(
             `Invalid version '${version}'. Expected SemVer MAJOR.MINOR.PATCH.`,
           );
+        }
+        let maxPerRunAtomic: string | undefined;
+        if (maxPerRun !== undefined) {
+          const converted = parseUsdcToAtomic(maxPerRun);
+          if (!converted) {
+            throw new SpendPolicyError(
+              "POLICY_INVALID",
+              `Invalid --max-per-run '${maxPerRun}'. Expected a positive USDC amount (up to 6 decimals, e.g. 0.05).`,
+            );
+          }
+          maxPerRunAtomic = converted;
+        }
+        let dailyCapAtomic: string | undefined;
+        if (dailyCap !== undefined) {
+          const converted = parseUsdcToAtomic(dailyCap);
+          if (!converted) {
+            throw new SpendPolicyError(
+              "POLICY_INVALID",
+              `Invalid --daily-cap '${dailyCap}'. Expected a positive USDC amount (up to 6 decimals, e.g. 0.50).`,
+            );
+          }
+          dailyCapAtomic = converted;
         }
         let pricingModel: PricingModel | undefined;
         if (pricingModelArg !== undefined) {
@@ -386,8 +409,8 @@ export async function runCli(
           facetName,
           ...(version ? { version } : {}),
           ...(pricingModel ? { pricingModel } : {}),
-          ...(maxPerRun ? { maxPerRunAtomic: maxPerRun } : {}),
-          ...(dailyCap ? { dailyCapAtomic: dailyCap } : {}),
+          ...(maxPerRunAtomic !== undefined ? { maxPerRunAtomic } : {}),
+          ...(dailyCapAtomic !== undefined ? { dailyCapAtomic } : {}),
           ...(expires ? { expiresAt: expires } : {}),
         });
         const warnings = getPolicyGrantWarnings(policy);

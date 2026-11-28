@@ -16,14 +16,15 @@ import { redactSecrets } from "./wallet-store.js";
 export const FUJI_CHAIN_ID = 43113 as const;
 export const FUJI_NETWORK = "eip155:43113" as const;
 export const FUJI_RPC_URL = "https://api.avax-test.network/ext/bc/C/rpc";
-export const FUSD_ASSET_ADDRESS =
-  "0xe7082a54a456dc4dfe0ceadcd0d0dce7d8ba176f" as const;
-export const FUSD_DECIMALS = 6 as const;
-export const FUSD_SYMBOL = "fUSD" as const;
+export const USDC_ASSET_ADDRESS =
+  "0x5425890298aed601595a70AB815c96711a31Bc65" as const;
+export const USDC_DECIMALS = 6 as const;
+export const USDC_SYMBOL = "USDC" as const;
+export const CIRCLE_FAUCET_URL = "https://faucet.circle.com/" as const;
 export const FACET_LEGACY_FEE_SPLIT_V1_ADDRESS =
   "0xc50cb5d5ff6c71eb1b065971c198a9edb0ecff06" as const;
 export const FACET_FEE_SPLIT_ADDRESS =
-  "0x8f04b927606a309d2835ed097ba4a37a6b3b0a05" as const;
+  "0xe2bdc50353340574dc397a370d9478da6263d423" as const;
 export const FACET_ACTOR_REGISTRY_ADDRESS =
   "0xc37c12bcd53a4ba5fd33870cecc74a4ba601e3a2" as const;
 export const FACET_RECEIPT_LOG_ADDRESS =
@@ -54,7 +55,7 @@ export class FujiWalletError extends Error {
 
 export interface FujiRpcClient {
   getChainId(): Promise<number>;
-  readFusdBalance(
+  readUsdcBalance(
     address: `0x${string}`,
     assetAddress: `0x${string}`,
   ): Promise<bigint>;
@@ -65,20 +66,43 @@ export interface FujiWalletStatus {
   chainId: 43113;
   network: "eip155:43113";
   assetAddress: `0x${string}`;
-  symbol: "fUSD";
+  symbol: "USDC";
   decimals: 6;
   balanceAtomic: string;
   balanceFormatted: string;
   fundingNote: string;
 }
 
-export function formatFusdAtomic(atomic: bigint): string {
-  const unit = 10n ** BigInt(FUSD_DECIMALS);
+export function formatUsdcDecimal(atomic: bigint): string {
+  const unit = 10n ** BigInt(USDC_DECIMALS);
   const negative = atomic < 0n;
   const abs = negative ? -atomic : atomic;
   const whole = abs / unit;
-  const frac = (abs % unit).toString().padStart(FUSD_DECIMALS, "0");
-  return `${negative ? "-" : ""}${whole.toString()}.${frac}`;
+  const frac = (abs % unit)
+    .toString()
+    .padStart(USDC_DECIMALS, "0")
+    .replace(/0+$/u, "");
+  return `${negative ? "-" : ""}${whole.toString()}${frac ? `.${frac}` : ""}`;
+}
+
+export function formatUsdcLabel(atomic: bigint): string {
+  return `${formatUsdcDecimal(atomic)} ${USDC_SYMBOL}`;
+}
+
+export function parseUsdcToAtomic(input: string): string | null {
+  const trimmed = input.trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/u.test(trimmed)) {
+    return null;
+  }
+  const [whole = "0", frac = ""] = trimmed.split(".");
+  const combined = `${whole}${frac.padEnd(USDC_DECIMALS, "0")}`.replace(
+    /^0+(?=\d)/u,
+    "",
+  );
+  if (combined === "0") {
+    return null;
+  }
+  return combined;
 }
 
 export function createViemFujiClient(
@@ -92,7 +116,7 @@ export function createViemFujiClient(
     async getChainId() {
       return client.getChainId();
     },
-    async readFusdBalance(address, assetAddress) {
+    async readUsdcBalance(address, assetAddress) {
       return client.readContract({
         address: assetAddress,
         abi: ERC20_BALANCE_ABI,
@@ -128,12 +152,12 @@ export async function readFujiWalletStatus(
 
   let balance: bigint;
   try {
-    balance = await client.readFusdBalance(address, FUSD_ASSET_ADDRESS);
+    balance = await client.readUsdcBalance(address, USDC_ASSET_ADDRESS);
   } catch (error) {
     throw new FujiWalletError(
       "FUJI_RPC_ERROR",
       redactSecrets(
-        `Failed to read fUSD balance on Avalanche: ${error instanceof Error ? error.message : String(error)}`,
+        `Failed to read USDC balance on Avalanche: ${error instanceof Error ? error.message : String(error)}`,
       ),
     );
   }
@@ -142,13 +166,12 @@ export async function readFujiWalletStatus(
     address,
     chainId: FUJI_CHAIN_ID,
     network: FUJI_NETWORK,
-    assetAddress: FUSD_ASSET_ADDRESS,
-    symbol: FUSD_SYMBOL,
-    decimals: FUSD_DECIMALS,
+    assetAddress: USDC_ASSET_ADDRESS,
+    symbol: USDC_SYMBOL,
+    decimals: USDC_DECIMALS,
     balanceAtomic: balance.toString(),
-    balanceFormatted: formatFusdAtomic(balance),
-    fundingNote:
-      "Fund this Avalanche wallet with testnet fUSD via /faucet on FACET or an explicit transfer.",
+    balanceFormatted: formatUsdcDecimal(balance),
+    fundingNote: `Fund this Avalanche wallet with test USDC at ${CIRCLE_FAUCET_URL} (choose Avalanche Testnet and USDC).`,
   };
 }
 
