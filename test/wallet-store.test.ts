@@ -8,9 +8,11 @@ import {
   type CredentialBackend,
 } from "../src/wallet-store.js";
 import {
+  CIRCLE_FAUCET_URL,
   FUJI_CHAIN_ID,
-  FUSD_ASSET_ADDRESS,
-  formatFusdAtomic,
+  USDC_ASSET_ADDRESS,
+  formatUsdcDecimal,
+  parseUsdcToAtomic,
   readFujiWalletStatus,
   type FujiRpcClient,
 } from "../src/fuji-wallet.js";
@@ -186,20 +188,27 @@ describe("WalletStore", () => {
   });
 });
 
-describe("Fuji wallet status", () => {
-  it("formats atomic fUSD balances without floating point drift", () => {
-    expect(formatFusdAtomic(0n)).toBe("0.000000");
-    expect(formatFusdAtomic(1000n)).toBe("0.001000");
-    expect(formatFusdAtomic(12345678n)).toBe("12.345678");
+describe("Avalanche wallet status", () => {
+  it("formats and parses USDC decimals cleanly without floating point drift", () => {
+    expect(formatUsdcDecimal(0n)).toBe("0");
+    expect(formatUsdcDecimal(1000n)).toBe("0.001");
+    expect(formatUsdcDecimal(12345678n)).toBe("12.345678");
+    expect(formatUsdcDecimal(1_000_000n)).toBe("1");
+
+    expect(parseUsdcToAtomic("0.05")).toBe("50000");
+    expect(parseUsdcToAtomic("0.50")).toBe("500000");
+    expect(parseUsdcToAtomic("1")).toBe("1000000");
+    expect(parseUsdcToAtomic("0")).toBeNull();
+    expect(parseUsdcToAtomic("0.0000001")).toBeNull();
   });
 
-  it("reads fUSD balance on Fuji 43113 and rejects wrong chain IDs", async () => {
+  it("reads USDC balance on Fuji 43113 and rejects wrong chain IDs", async () => {
     const address = "0xFA8cCB3C5145fca08f22675ea740e89B1D3a317f" as const;
     const fujiClient: FujiRpcClient = {
       getChainId: vi.fn(async () => 43113),
-      readFusdBalance: vi.fn(async (addr, asset) => {
+      readUsdcBalance: vi.fn(async (addr, asset) => {
         expect(addr).toBe(address);
-        expect(asset).toBe(FUSD_ASSET_ADDRESS);
+        expect(asset).toBe(USDC_ASSET_ADDRESS);
         return 250000n;
       }),
     };
@@ -209,19 +218,18 @@ describe("Fuji wallet status", () => {
       address,
       chainId: 43113,
       network: "eip155:43113",
-      assetAddress: FUSD_ASSET_ADDRESS,
-      symbol: "fUSD",
+      assetAddress: USDC_ASSET_ADDRESS,
+      symbol: "USDC",
       decimals: 6,
       balanceAtomic: "250000",
-      balanceFormatted: "0.250000",
-      fundingNote:
-        "Fund this Avalanche wallet with testnet fUSD via /faucet on FACET or an explicit transfer.",
+      balanceFormatted: "0.25",
+      fundingNote: `Fund this Avalanche wallet with test USDC at ${CIRCLE_FAUCET_URL} (choose Avalanche Testnet and USDC).`,
     });
     expect(status.fundingNote).not.toMatch(/\bfuji\b/iu);
 
     const wrongChainClient: FujiRpcClient = {
       getChainId: vi.fn(async () => 43114),
-      readFusdBalance: vi.fn(async () => 0n),
+      readUsdcBalance: vi.fn(async () => 0n),
     };
 
     let wrongChainErr: unknown;
@@ -237,7 +245,7 @@ describe("Fuji wallet status", () => {
       getChainId: vi.fn(async () => {
         throw new Error("RPC down");
       }),
-      readFusdBalance: vi.fn(async () => 0n),
+      readUsdcBalance: vi.fn(async () => 0n),
     };
     let rpcErr: unknown;
     try {

@@ -8,7 +8,9 @@ import {
   FACET_LEGACY_FEE_SPLIT_V1_ADDRESS,
   FUJI_CHAIN_ID,
   FUJI_NETWORK,
-  FUSD_ASSET_ADDRESS,
+  USDC_ASSET_ADDRESS,
+  formatUsdcDecimal,
+  formatUsdcLabel,
 } from "./fuji-wallet.js";
 import {
   isValidFacetName,
@@ -279,7 +281,7 @@ export function getPolicyGrantWarnings(grant: SpendPolicyGrant): string[] {
     }
     if (maxPerRun < maxAmount) {
       warnings.push(
-        `Warning: maxPerRunAtomic (${grant.maxPerRunAtomic}) is below ${option.model} maxAmountAtomic (${option.maxAmountAtomic}); invocations will fail POLICY_MAX_PER_RUN_EXCEEDED unless granted with --max-per-run >= ${option.maxAmountAtomic}.`,
+        `Warning: per-run limit (${formatUsdcLabel(maxPerRun)}) is below ${option.model} required amount (${formatUsdcLabel(maxAmount)}); invocations will fail POLICY_MAX_PER_RUN_EXCEEDED unless granted with --max-per-run >= ${formatUsdcDecimal(maxAmount)}.`,
       );
     }
   }
@@ -404,11 +406,11 @@ function normalizeCatalogPricingOptions(facet: PublicFacetRecord): {
       );
     }
     if (
-      rawOpt.assetAddress.toLowerCase() !== FUSD_ASSET_ADDRESS.toLowerCase()
+      rawOpt.assetAddress.toLowerCase() !== USDC_ASSET_ADDRESS.toLowerCase()
     ) {
       throw new SpendPolicyError(
         "POLICY_ASSET_MISMATCH",
-        `Expected Avalanche fUSD ${FUSD_ASSET_ADDRESS}, got ${rawOpt.assetAddress}.`,
+        `Expected Avalanche USDC ${USDC_ASSET_ADDRESS}, got ${rawOpt.assetAddress}.`,
       );
     }
     if (!ADDRESS_REGEX.test(rawOpt.payTo)) {
@@ -697,7 +699,7 @@ export class PolicyStore {
       facetType: facet.facetType,
       chainId: FUJI_CHAIN_ID,
       network: FUJI_NETWORK,
-      assetAddress: FUSD_ASSET_ADDRESS,
+      assetAddress: USDC_ASSET_ADDRESS,
       // Always pin the verified FeeSplit contract shipped with the package, never from agent input.
       settlementContract: FACET_FEE_SPLIT_ADDRESS,
       providerPayTo: catalogPricing.payTo,

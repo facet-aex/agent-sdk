@@ -16,13 +16,16 @@ import type { PricingModel } from "./spend-policy.js";
 
 export const SNOWTRACE_TX_BASE = "https://testnet.snowtrace.io/tx/" as const;
 const LEDGER_FUJI_CHAIN_ID = 43113 as const;
-const LEDGER_FUSD_DECIMALS = 6 as const;
-const LEDGER_FUSD_SYMBOL = "fUSD" as const;
+const LEDGER_USDC_DECIMALS = 6 as const;
+const LEDGER_USDC_SYMBOL = "USDC" as const;
 
-function formatAtomicFusd(atomic: bigint): string {
+function formatDecimalUsdc(atomic: bigint): string {
   const whole = atomic / 1_000_000n;
-  const fraction = (atomic % 1_000_000n).toString().padStart(6, "0");
-  return `${whole.toString()}.${fraction}`;
+  const fraction = (atomic % 1_000_000n)
+    .toString()
+    .padStart(6, "0")
+    .replace(/0+$/u, "");
+  return fraction ? `${whole.toString()}.${fraction}` : whole.toString();
 }
 
 export type SpendEntryStatus = "PENDING" | "SETTLED" | "RELEASED" | "FAILED";
@@ -130,8 +133,8 @@ export interface SpendHistoryInvoice {
   refundAmountAtomic?: string;
   refundAmountFormatted?: string;
   itemCount?: number;
-  assetSymbol: typeof LEDGER_FUSD_SYMBOL;
-  decimals: typeof LEDGER_FUSD_DECIMALS;
+  assetSymbol: typeof LEDGER_USDC_SYMBOL;
+  decimals: typeof LEDGER_USDC_DECIMALS;
   chainId: typeof LEDGER_FUJI_CHAIN_ID;
   payer?: string;
   providerPayTo?: string;
@@ -755,11 +758,11 @@ export function formatSpendHistory(
       status: entry.status,
       utcDay: entry.utcDay,
       amountAtomic: entry.amountAtomic,
-      amountFormatted: formatAtomicFusd(amount),
+      amountFormatted: formatDecimalUsdc(amount),
       ...(entry.depositedAmountAtomic !== undefined
         ? {
             depositedAmountAtomic: entry.depositedAmountAtomic,
-            depositedAmountFormatted: formatAtomicFusd(
+            depositedAmountFormatted: formatDecimalUsdc(
               BigInt(entry.depositedAmountAtomic),
             ),
           }
@@ -767,14 +770,14 @@ export function formatSpendHistory(
       ...(entry.refundAmountAtomic !== undefined
         ? {
             refundAmountAtomic: entry.refundAmountAtomic,
-            refundAmountFormatted: formatAtomicFusd(
+            refundAmountFormatted: formatDecimalUsdc(
               BigInt(entry.refundAmountAtomic),
             ),
           }
         : {}),
       ...(entry.itemCount !== undefined ? { itemCount: entry.itemCount } : {}),
-      assetSymbol: LEDGER_FUSD_SYMBOL,
-      decimals: LEDGER_FUSD_DECIMALS,
+      assetSymbol: LEDGER_USDC_SYMBOL,
+      decimals: LEDGER_USDC_DECIMALS,
       chainId: LEDGER_FUJI_CHAIN_ID,
       ...(entry.payer ? { payer: entry.payer } : {}),
       ...(entry.providerPayTo ? { providerPayTo: entry.providerPayTo } : {}),
@@ -811,9 +814,9 @@ export function formatSpendHistory(
       releasedCount,
       failedCount,
       totalSettledAtomic: totalSettledAtomic.toString(),
-      totalSettledFormatted: formatAtomicFusd(totalSettledAtomic),
+      totalSettledFormatted: formatDecimalUsdc(totalSettledAtomic),
       totalPendingAtomic: totalPendingAtomic.toString(),
-      totalPendingFormatted: formatAtomicFusd(totalPendingAtomic),
+      totalPendingFormatted: formatDecimalUsdc(totalPendingAtomic),
     },
     invoices,
   };
@@ -825,7 +828,7 @@ export function formatSpendHistoryText(
 ): string {
   const lines = [
     `FACET Spend History (profile: ${profile})`,
-    `Settled: ${report.summary.settledCount} (${report.summary.totalSettledFormatted} fUSD) | Pending: ${report.summary.pendingCount} (${report.summary.totalPendingFormatted} fUSD) | Released: ${report.summary.releasedCount} | Failed: ${report.summary.failedCount}`,
+    `Settled: ${report.summary.settledCount} (${report.summary.totalSettledFormatted} USDC) | Pending: ${report.summary.pendingCount} (${report.summary.totalPendingFormatted} USDC) | Released: ${report.summary.releasedCount} | Failed: ${report.summary.failedCount}`,
   ];
   for (const inv of report.invoices) {
     const label = inv.provider && inv.facetName
@@ -833,7 +836,7 @@ export function formatSpendHistoryText(
       : inv.runKey;
     const title = inv.facetDisplayName ? ` (${inv.facetDisplayName})` : "";
     lines.push(
-      `- [${inv.status}] ${label}${title} | ${inv.amountFormatted} fUSD (${inv.amountAtomic} atomic) | ${inv.createdAt}`,
+      `- [${inv.status}] ${label}${title} | ${inv.amountFormatted} USDC | ${inv.createdAt}`,
     );
     if (
       inv.pricingModel === "PAY_PER_RESULT" ||
@@ -846,14 +849,10 @@ export function formatSpendHistoryText(
         escrowParts.push(`model: ${inv.pricingModel}`);
       }
       if (inv.depositedAmountAtomic !== undefined && inv.depositedAmountFormatted !== undefined) {
-        escrowParts.push(
-          `deposited: ${inv.depositedAmountFormatted} fUSD (${inv.depositedAmountAtomic} atomic)`,
-        );
+        escrowParts.push(`deposited: ${inv.depositedAmountFormatted} USDC`);
       }
       if (inv.refundAmountAtomic !== undefined && inv.refundAmountFormatted !== undefined) {
-        escrowParts.push(
-          `refunded: ${inv.refundAmountFormatted} fUSD (${inv.refundAmountAtomic} atomic)`,
-        );
+        escrowParts.push(`refunded: ${inv.refundAmountFormatted} USDC`);
       }
       if (inv.itemCount !== undefined) {
         escrowParts.push(`items: ${inv.itemCount}`);

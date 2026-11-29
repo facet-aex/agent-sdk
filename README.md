@@ -12,7 +12,7 @@
 ## Role in FACET
 
 - **Local Wallet Custody:** Generates and inspects local Avalanche buyer wallets stored in the operating system credential store rather than plaintext environment variables.
-- **Default-Deny Spend Policies:** Grants, inspects, revokes, and prunes per-run and daily `fUSD` spending limits pinned to exact `provider`, `facetName`, SemVer `version`, and verified `providerPayTo` targets.
+- **Default-Deny Spend Policies:** Grants, inspects, revokes, and prunes per-run and daily `USDC` spending limits pinned to exact `provider`, `facetName`, SemVer `version`, and verified `providerPayTo` targets (e.g. `--max-per-run 0.05 --daily-cap 0.50`).
 - **Spend Ledger & Discovery:** Searches and inspects published `API`, `ACTOR`, and `AGENT` Facets and queries local settlement history with Snowtrace transaction references.
 - **MCP Client Setup:** Installs and configures `@facet-aex/mcp-server` for Codex, Claude Code, Antigravity, and standard MCP hosts.
 

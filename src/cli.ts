@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -14,6 +15,7 @@ import {
   buildFacetMcpSpec,
   defaultPolicyStorePath,
   defaultSpendLedgerPath,
+  formatActorInitText,
   formatCliHelpText,
   formatEscrowReclaimText,
   formatEscrowStatusText,
@@ -39,12 +41,14 @@ import {
   isValidSemver,
   isValidUsername,
   parseFacetRef,
+  parseUsdcToAtomic,
   readEscrowState,
   readFujiWalletStatus,
   reclaimExpiredEscrow,
   redactSecrets,
   renderMcpConfigSnippet,
   resolveProfileName,
+  scaffoldActorProject,
   type EscrowRpcClient,
   type FacetType,
   type FujiRpcClient,
@@ -317,6 +321,40 @@ export async function runCli(
       return 1;
     }
 
+    if (command === "actor") {
+      const [subcommand, ...subRest] = rest;
+      if (subcommand === "init") {
+        let dirArg = ".";
+        for (let i = 0; i < subRest.length; i += 1) {
+          const token = subRest[i]!;
+          if (token === "--name" || token === "--title") {
+            i += 1;
+            continue;
+          }
+          if (!token.startsWith("--")) {
+            dirArg = token;
+            break;
+          }
+        }
+        const derivedName = basename(resolve(dirArg))
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/gu, "-")
+          .replace(/^-+|-+$/gu, "");
+        const nameArg = argValue(subRest, "--name") ?? derivedName;
+        const titleArg = argValue(subRest, "--title");
+        const result = await scaffoldActorProject(dirArg, {
+          name: nameArg,
+          ...(titleArg !== undefined ? { title: titleArg } : {}),
+        });
+        emit(result, () => formatActorInitText(result));
+        return 0;
+      }
+      stderr(
+        "Usage: facet actor init [dir] [--name <kebab>] [--title <title>] [--json]",
+      );
+      return 1;
+    }
+
     const controlApiUrl =
       argValue(rest, "--origin") ??
       env.FACET_CONTROL_API_URL ??
@@ -349,7 +387,7 @@ export async function runCli(
 
         if (!facetArg) {
           stderr(
-            "Usage: facet policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run 1000] [--daily-cap 10000] [--expires <ISO8601>] [--profile <name>] [--json]",
+            "Usage: facet policy grant (--facet <provider/facet-name> | --provider <provider> --facet <facet-name>) [--version <semver>] [--pricing-model PAY_PER_RUN|PAY_PER_RESULT] [--max-per-run <usdc>] [--daily-cap <usdc>] [--expires <ISO8601>] [--profile <name>] [--json]",
           );
           return 1;
         }
@@ -357,6 +395,28 @@ export async function runCli(
           throw new Error(
             `Invalid version '${version}'. Expected SemVer MAJOR.MINOR.PATCH.`,
           );
+        }
+        let maxPerRunAtomic: string | undefined;
+        if (maxPerRun !== undefined) {
+          const converted = parseUsdcToAtomic(maxPerRun);
+          if (!converted) {
+            throw new SpendPolicyError(
+              "POLICY_INVALID",
+              `Invalid --max-per-run '${maxPerRun}'. Expected a positive USDC amount (up to 6 decimals, e.g. 0.05).`,
+            );
+          }
+          maxPerRunAtomic = converted;
+        }
+        let dailyCapAtomic: string | undefined;
+        if (dailyCap !== undefined) {
+          const converted = parseUsdcToAtomic(dailyCap);
+          if (!converted) {
+            throw new SpendPolicyError(
+              "POLICY_INVALID",
+              `Invalid --daily-cap '${dailyCap}'. Expected a positive USDC amount (up to 6 decimals, e.g. 0.50).`,
+            );
+          }
+          dailyCapAtomic = converted;
         }
         let pricingModel: PricingModel | undefined;
         if (pricingModelArg !== undefined) {
@@ -386,8 +446,8 @@ export async function runCli(
           facetName,
           ...(version ? { version } : {}),
           ...(pricingModel ? { pricingModel } : {}),
-          ...(maxPerRun ? { maxPerRunAtomic: maxPerRun } : {}),
-          ...(dailyCap ? { dailyCapAtomic: dailyCap } : {}),
+          ...(maxPerRunAtomic !== undefined ? { maxPerRunAtomic } : {}),
+          ...(dailyCapAtomic !== undefined ? { dailyCapAtomic } : {}),
           ...(expires ? { expiresAt: expires } : {}),
         });
         const warnings = getPolicyGrantWarnings(policy);

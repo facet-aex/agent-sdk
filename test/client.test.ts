@@ -16,7 +16,7 @@ describe("FacetClient SDK & search/inspect CLI output", () => {
       pricing: {
         model: "PAY_PER_RUN",
         priceAtomic: "1000",
-        assetAddress: "0xe7082a54a456dc4dfe0ceadcd0d0dce7d8ba176f",
+        assetAddress: "0x5425890298aed601595a70AB815c96711a31Bc65",
         chainId: 43113,
         payTo: "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf",
       },
@@ -99,7 +99,7 @@ describe("FacetClient SDK & search/inspect CLI output", () => {
         "tai-hung-dev/vn-gold-fx-actor@1.0.1  [ACTOR]",
       );
       expect(searchTextOut[0]).toContain(
-        "0.001000 fUSD (1000 atomic) (PAY_PER_RUN)",
+        "0.001 USDC (PAY_PER_RUN)",
       );
       expect(() => JSON.parse(searchTextOut[0]!)).toThrow();
 
@@ -172,7 +172,7 @@ describe("FacetClient SDK & search/inspect CLI output", () => {
         model: "PAY_PER_RUN",
         priceAtomic: "1000",
         maxAmountAtomic: "1000",
-        assetAddress: "0xe7082a54a456dc4dfe0ceadcd0d0dce7d8ba176f",
+        assetAddress: "0x5425890298aed601595a70AB815c96711a31Bc65",
         chainId: 43113,
         payTo: "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf",
         isPrimary: true,
@@ -182,7 +182,7 @@ describe("FacetClient SDK & search/inspect CLI output", () => {
           model: "PAY_PER_RUN",
           priceAtomic: "1000",
           maxAmountAtomic: "1000",
-          assetAddress: "0xe7082a54a456dc4dfe0ceadcd0d0dce7d8ba176f",
+          assetAddress: "0x5425890298aed601595a70AB815c96711a31Bc65",
           chainId: 43113,
           payTo: "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf",
           isPrimary: true,
@@ -192,7 +192,7 @@ describe("FacetClient SDK & search/inspect CLI output", () => {
           priceAtomic: "500",
           maxItemsCap: 10,
           maxAmountAtomic: "5000",
-          assetAddress: "0xe7082a54a456dc4dfe0ceadcd0d0dce7d8ba176f",
+          assetAddress: "0x5425890298aed601595a70AB815c96711a31Bc65",
           chainId: 43113,
           payTo: "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf",
           isPrimary: false,

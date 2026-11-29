@@ -21,9 +21,10 @@ import {
   formatWalletStatusText,
 } from "../src/cli-format.js";
 import {
+  CIRCLE_FAUCET_URL,
   FACET_FEE_SPLIT_ADDRESS,
   FUJI_CHAIN_ID,
-  FUSD_ASSET_ADDRESS,
+  USDC_ASSET_ADDRESS,
   readFujiWalletStatus,
   type FujiRpcClient,
 } from "../src/fuji-wallet.js";
@@ -61,7 +62,7 @@ describe("facet wallet CLI & packaging", () => {
     const store = new WalletStore({ backend });
     const fujiClient: FujiRpcClient = {
       getChainId: vi.fn(async () => 43113),
-      readFusdBalance: vi.fn(async () => 1000n),
+      readUsdcBalance: vi.fn(async () => 1000n),
     };
     const stdout: string[] = [];
     const stderr: string[] = [];
@@ -97,7 +98,9 @@ describe("facet wallet CLI & packaging", () => {
     const statusText = statusOut.join("\n");
     expect(statusText).toContain("FACET Wallet Status");
     expect(statusText).toContain(expectedAddress);
-    expect(statusText).toContain("0.001000 fUSD (1000 atomic)");
+    expect(statusText).toContain("0.001 USDC");
+    expect(statusText).not.toMatch(/\bfusd\b/iu);
+    expect(statusText).not.toMatch(/\batomic\b/iu);
     expect(() => JSON.parse(statusText)).toThrow();
     expect(statusText).not.toMatch(/0x[a-fA-F0-9]{64}/u);
 
@@ -112,7 +115,7 @@ describe("facet wallet CLI & packaging", () => {
     const statusJson = JSON.parse(statusJsonOut[0]!) as Record<string, unknown>;
     expect(statusJson.address).toBe(expectedAddress);
     expect(statusJson.balanceAtomic).toBe("1000");
-    expect(statusJson.balanceFormatted).toBe("0.001000");
+    expect(statusJson.balanceFormatted).toBe("0.001");
 
     const dupErr: string[] = [];
     const dupCode = await runCli(["wallet", "create"], {
@@ -250,9 +253,11 @@ describe("facet wallet CLI & packaging", () => {
     const status = await readFujiWalletStatus(address, {
       client: {
         getChainId: async () => 43113,
-        readFusdBalance: async () => 1_000_000n,
+        readUsdcBalance: async () => 1_000_000n,
       },
     });
+    expect(status.symbol).toBe("USDC");
+    expect(status.assetAddress).toBe(USDC_ASSET_ADDRESS);
     const payTo = "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf";
     const facets: PublicFacetRecord[] = [
       {
@@ -266,7 +271,7 @@ describe("facet wallet CLI & packaging", () => {
           model: "PAY_PER_RUN",
           priceAtomic: "1000",
           maxAmountAtomic: "1000",
-          assetAddress: FUSD_ASSET_ADDRESS,
+          assetAddress: USDC_ASSET_ADDRESS,
           chainId: FUJI_CHAIN_ID,
           payTo,
           isPrimary: true,
@@ -276,7 +281,7 @@ describe("facet wallet CLI & packaging", () => {
             model: "PAY_PER_RUN",
             priceAtomic: "1000",
             maxAmountAtomic: "1000",
-            assetAddress: FUSD_ASSET_ADDRESS,
+            assetAddress: USDC_ASSET_ADDRESS,
             chainId: FUJI_CHAIN_ID,
             payTo,
             isPrimary: true,
@@ -286,7 +291,7 @@ describe("facet wallet CLI & packaging", () => {
             priceAtomic: "500",
             maxItemsCap: 10,
             maxAmountAtomic: "5000",
-            assetAddress: FUSD_ASSET_ADDRESS,
+            assetAddress: USDC_ASSET_ADDRESS,
             chainId: FUJI_CHAIN_ID,
             payTo,
             isPrimary: false,
@@ -338,7 +343,7 @@ describe("facet wallet CLI & packaging", () => {
       facetType: "ACTOR",
       chainId: 43113,
       network: "eip155:43113",
-      assetAddress: FUSD_ASSET_ADDRESS,
+      assetAddress: USDC_ASSET_ADDRESS,
       settlementContract: FACET_FEE_SPLIT_ADDRESS,
       providerPayTo: payTo,
       pricingModel: "PAY_PER_RESULT",
@@ -435,12 +440,15 @@ describe("facet wallet CLI & packaging", () => {
 
     for (const out of outputs) {
       expect(out).not.toMatch(/\bfuji\b/iu);
+      expect(out).not.toMatch(/\bfusd\b/iu);
+      expect(out).not.toMatch(/\batomic\b/iu);
+      expect(out).not.toContain('"/faucet"');
     }
     expect(outputs[2]).toContain("Avalanche");
-    expect(outputs[2]).toContain("/faucet");
+    expect(outputs[2]).toContain(CIRCLE_FAUCET_URL);
   });
 
-  it("parses --pricing-model PAY_PER_RESULT on facet policy grant and prints warnings when maxPerRunAtomic < maxAmountAtomic", async () => {
+  it("parses --max-per-run and --daily-cap as decimal USDC and prints warnings when cap is below PAY_PER_RESULT deposit", async () => {
     const dir = await mkdtemp(join(tmpdir(), "facet-cli-grant-test-"));
     tempDirs.push(dir);
     const payTo = "0x9265c1c87fC5fb3C72Dc68b4D3A005dE1E22C3cf";
@@ -454,7 +462,7 @@ describe("facet wallet CLI & packaging", () => {
         model: "PAY_PER_RUN",
         priceAtomic: "1000",
         maxAmountAtomic: "1000",
-        assetAddress: FUSD_ASSET_ADDRESS,
+        assetAddress: USDC_ASSET_ADDRESS,
         chainId: FUJI_CHAIN_ID,
         payTo,
         isPrimary: true,
@@ -464,7 +472,7 @@ describe("facet wallet CLI & packaging", () => {
           model: "PAY_PER_RUN",
           priceAtomic: "1000",
           maxAmountAtomic: "1000",
-          assetAddress: FUSD_ASSET_ADDRESS,
+          assetAddress: USDC_ASSET_ADDRESS,
           chainId: FUJI_CHAIN_ID,
           payTo,
           isPrimary: true,
@@ -474,7 +482,7 @@ describe("facet wallet CLI & packaging", () => {
           priceAtomic: "500",
           maxItemsCap: 10,
           maxAmountAtomic: "5000",
-          assetAddress: FUSD_ASSET_ADDRESS,
+          assetAddress: USDC_ASSET_ADDRESS,
           chainId: FUJI_CHAIN_ID,
           payTo,
           isPrimary: false,
@@ -508,9 +516,9 @@ describe("facet wallet CLI & packaging", () => {
         "--pricing-model",
         "PAY_PER_RESULT",
         "--max-per-run",
-        "1000",
+        "0.001",
         "--daily-cap",
-        "10000",
+        "0.01",
         "--origin",
         "https://staging.facet.briandev.space",
         "--profile",
@@ -528,13 +536,16 @@ describe("facet wallet CLI & packaging", () => {
     expect(code).toBe(0);
     expect(stdout[0]).toContain("PAY_PER_RESULT");
     expect(stdout[0]).toContain("Warning:");
-    expect(stdout[0]).toContain("5000");
+    expect(stdout[0]).toContain("0.005 USDC");
     expect(stdout[0]).not.toMatch(/\bfuji\b/iu);
+    expect(stdout[0]).not.toMatch(/\batomic\b/iu);
 
     const saved = JSON.parse(
       await readFileAsync(join(dir, "profiles", "staging", "policies.json"), "utf8"),
     ) as { policies: SpendPolicyGrant[] };
     expect(saved.policies).toHaveLength(1);
+    expect(saved.policies[0]?.maxPerRunAtomic).toBe("1000");
+    expect(saved.policies[0]?.dailyCapAtomic).toBe("10000");
     expect(saved.policies[0]?.pricingModel).toBe("PAY_PER_RESULT");
     expect(saved.policies[0]?.pricingOptions).toEqual([
       {
