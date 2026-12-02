@@ -581,7 +581,9 @@ export async function runAgentAdapter(
   const text = await execute(
     options,
     options.args,
-    prompt + JSON.stringify({ input: task.input }) + "\n",
+    (options.adapter === "cmd" ? "" : prompt) +
+      JSON.stringify({ input: task.input }) +
+      "\n",
     timeout,
     deps,
   );

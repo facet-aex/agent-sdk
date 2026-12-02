@@ -450,6 +450,7 @@ export function formatCliHelpText(): string {
     "    Child environment passes PATH and isolated HOME/config paths only. No inherited provider project configuration or bridge/payment keys.",
     "    Codex uses a read-only sandbox. Read-only does not hide other readable private files or isolate filesystem/network access; use a dedicated OS account/container for confidentiality.",
     "    Claude disables built-in/MCP tools. Custom commands are provider-trusted programs without an additional sandbox; buyers cannot select the executable.",
+    '    Custom stdin: pure JSON {"input": <buyer input>} plus one newline; Codex/Claude also receive instruction text.',
     "    Adapter protocol: final JSON {result, dataset?, citations?, logs?}; explicit dataset [] stays empty, otherwise one row derives from the whole nonempty result.",
     "  wallet create [--profile <name>]",
     "  wallet import [--profile <name>]",

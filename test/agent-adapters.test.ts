@@ -46,7 +46,7 @@ if(a.includes('--version')) console.log(process.env.CLAUDE_CONFIG_DIR ? '2.1.0 (
 else if(a.includes('--help')) console.log('--sandbox --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --strict-config --json --config --cd --no-session-persistence --strict-mcp-config --mcp-config --output-format --tools --disallowedTools --permission-mode --setting-sources --disable-slash-commands --settings');
 else if(a[0]==='login'||a[0]==='auth') console.log('{"loggedIn":true}');
 else { let text=''; process.stdin.on('data',c=>text+=c); process.stdin.on('end',()=>{
-const t=JSON.parse(text.slice(text.indexOf('\\n')+1)); const input=t.input;
+const t=JSON.parse(text.startsWith('{')?text:text.slice(text.indexOf('\\n')+1)); const input=t.input;
 if(input.mode==='credential-refresh')fs.writeFileSync(process.env.CODEX_HOME+'/auth.json',JSON.stringify({tokens:{access_token:'fresh-private-test'}}));
 const credential=process.env.CODEX_HOME?JSON.parse(fs.readFileSync(process.env.CODEX_HOME+'/auth.json','utf8')):null;
 if(input.mode==='credential-stderr')console.error(credential.token);
@@ -465,5 +465,32 @@ describe("agent adapter protocol and isolation", () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(() => process.kill(pid, 0)).toThrow();
     expect(disposedTask).toBe(false);
+  });
+  it("custom command stdin is pure JSON with one trailing newline, without relay credentials or lease metadata", async () => {
+    const f = await fixture();
+    const script = join(f.dir, "pure-json.cjs");
+    await writeFile(
+      script,
+      `let text='';process.stdin.on('data',c=>text+=c);process.stdin.on('end',()=>{const task=JSON.parse(text);if(!text.endsWith('\\n')||text.endsWith('\\n\\n')||Object.keys(task).join(',')!=='input')process.exit(2);else console.log(JSON.stringify({result:task.input,dataset:[]}));});`,
+    );
+    const spawnPure: typeof spawn = ((_file: any, _args: any, opts: any) =>
+      spawn(process.execPath, [script], opts)) as typeof spawn;
+    const runtime = await prepareAgentAdapter(
+      { adapter: "cmd", cmd: "provider-wrapper", workdir: f.workdir },
+      { spawn: spawnPure },
+    );
+    try {
+      expect(
+        (
+          await runAgentAdapter(
+            task({ answer: "business-response" }),
+            runtime,
+            { spawn: spawnPure },
+          )
+        ).result,
+      ).toEqual({ answer: "business-response" });
+    } finally {
+      await runtime.dispose();
+    }
   });
 });
