@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+import {
+  connectAgent,
+  parseAgentConnectArgs,
+  type ConnectAgentOptions,
+  type BridgeDependencies,
+} from "./agent-bridge.js";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
@@ -57,6 +63,11 @@ import {
 } from "./index.js";
 
 export interface CliDependencies {
+  connectAgent?: (
+    options: ConnectAgentOptions,
+    deps?: BridgeDependencies,
+  ) => Promise<void>;
+  readBridgeToken?: () => Promise<string>;
   walletStore?: WalletStore;
   policyStore?: PolicyStore;
   spendLedger?: SpendLedger;
@@ -229,7 +240,22 @@ export async function runCli(
     stdout(jsonOutput ? JSON.stringify(data, null, 2) : formatText());
   };
 
+  let bridgeToken = command === "agent"
+    ? argValue(rest, "--token") ?? env.FACET_BRIDGE_TOKEN ?? ""
+    : "";
   try {
+    if (command === "agent") {
+      if (rest[0] !== "connect") {
+        throw new Error("Usage: facet agent connect --agent provider/name@1.0.0 --adapter codex|claude|cmd");
+      }
+      const options = parseAgentConnectArgs(rest.slice(1), env);
+      if (options.tokenStdin) {
+        options.token = await (deps.readBridgeToken ?? (() => defaultPromptSecret("Bridge token: ")))();
+      }
+      bridgeToken = options.token;
+      await (deps.connectAgent ?? connectAgent)(options, { env });
+      return 0;
+    }
     if (!command) {
       stderr(formatCliHelpText());
       return 1;
@@ -637,7 +663,8 @@ export async function runCli(
     stderr(formatCliHelpText());
     return 1;
   } catch (error) {
-    stderr(formatCliError(error));
+    const message = formatCliError(error);
+    stderr(bridgeToken ? message.split(bridgeToken).join("[REDACTED]") : message);
     return 1;
   }
 }
