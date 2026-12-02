@@ -199,3 +199,10 @@ describe("MCP config & client installers", () => {
     expect(helpOut[0]).toContain("--json");
   });
 });
+
+it('pins the 0.6.0 MCP release while propagating staging origin and profile',()=>{
+  const spec=buildFacetMcpSpec({origin:'https://staging.facet.briandev.space',profile:'research'});
+  expect(spec.args).toEqual(['-y','@facet-aex/mcp-server@0.6.0']);
+  expect(spec.env.FACET_PROFILE).toBe('research');
+  expect(spec.env.FACET_GATEWAY_URL).toBe('https://staging.facet.briandev.space');
+});

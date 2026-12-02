@@ -153,6 +153,10 @@ export interface PublicFacetRecord {
     erc8004Registry: string;
     erc8004TokenId: string;
     taskKind: string;
+    transportMode?: "A2A_HTTP" | "BRIDGE_RELAY";
+    onlineStatus?: "ONLINE" | "OFFLINE" | "UNKNOWN";
+    agentCardUrl?: string;
+    reputation?: { erc8004TokenId: string; verifiedFeedbackCount: number; averageScore: number | null; verifiedRunsCount: number };
     registryTxHash?: string;
     registryVerified?: boolean;
   };

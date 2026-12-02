@@ -250,6 +250,8 @@ export function formatFacetInspectText(facet: PublicFacetRecord): string {
     lines.push(
       `  ERC-8004   : token #${facet.agentMeta.erc8004TokenId} @ ${facet.agentMeta.erc8004Registry} (chain ${facet.agentMeta.erc8004ChainId})`,
     );
+    if (facet.agentMeta.onlineStatus) lines.push(`  Agent Status: ${facet.agentMeta.onlineStatus}`);
+    if (facet.agentMeta.reputation) lines.push(`  Reputation : ${facet.agentMeta.reputation.averageScore ?? "unavailable"}/100 (${facet.agentMeta.reputation.verifiedFeedbackCount} verified feedback)`);
     lines.push(`  Task Kind  : ${facet.agentMeta.taskKind}`);
     lines.push(
       `  Registry   : ${facet.agentMeta.registryVerified ? "verified" : "unverified"}${facet.agentMeta.registryTxHash ? ` (${snowtraceTxUrl(facet.agentMeta.registryTxHash)})` : ""}`,
@@ -440,6 +442,7 @@ export function formatCliHelpText(): string {
     "  facet <command> [options] [--json]",
     "",
     "Commands:",
+    "  agent feedback RUN_ID --score 0..100 [--comment PUBLIC_TEXT] [--profile NAME] [--origin HTTPS_ORIGIN] (native AVAX gas)",
     "  agent connect --agent <provider/name@1.0.0> --adapter codex|claude|cmd [--token-stdin | --token <token>] [--auth-home <path>] [--cmd <fixed-command>] [--workdir <empty-directory>] [--origin <https-origin>]",
     "    Token: prefer --token-stdin or FACET_BRIDGE_TOKEN; explicit --token is visible in process arguments.",
     "    Codex/Claude require --auth-home: an isolated provider-provisioned credential directory, never your personal config directory.",

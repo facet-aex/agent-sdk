@@ -371,3 +371,5 @@ export {
   type AdapterDependencies,
   type PreparedAgentAdapter,
 } from "./agent-adapters.js";
+
+export { AGENT_REPUTATION_REGISTRY, AGENT_IDENTITY_REGISTRY, createFeedbackRpcClient, submitAgentFeedback, type AgentFeedbackOptions, type AgentFeedbackResult, type AgentFeedbackDependencies, type FeedbackRpcClient } from "./reputation.js";

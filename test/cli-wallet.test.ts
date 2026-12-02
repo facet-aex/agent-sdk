@@ -645,3 +645,11 @@ describe("facet wallet CLI & packaging", () => {
     expect(entries[0]?.errorCode).toBe("ESCROW_RECLAIMED_AFTER_EXPIRY");
   });
 });
+
+it('dispatches agent feedback with staging origin and selected profile without changing bridge connect', async () => {
+  const submitFeedback = vi.fn(async()=>({txHash:'0xabc' as const,explorerUrl:'https://testnet.snowtrace.io/tx/0xabc'}));
+  const out:string[]=[];
+  expect(await runCli(['agent','feedback','b55dcf50-5e15-42df-9cf6-a480efd5157d','--score','90','--comment','Useful','--profile','research','--origin','https://staging.facet.briandev.space'],{submitFeedback,stdout:s=>out.push(s),stderr:()=>{}})).toBe(0);
+  expect(submitFeedback).toHaveBeenCalledWith(expect.objectContaining({score:90,comment:'Useful',profile:'research',origin:'https://staging.facet.briandev.space'}),expect.anything());
+  expect(out.join('\n')).toContain('AVAX');
+});
