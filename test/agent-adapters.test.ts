@@ -31,12 +31,15 @@ async function fixture() {
   const authHome = join(dir, "auth");
   await mkdir(workdir);
   await mkdir(authHome);
-  await writeFile(join(authHome, "auth.json"), '{"token":"fake-auth-test"}');
+  await writeFile(
+    join(authHome, "auth.json"),
+    '{"auth_mode":"apikey","OPENAI_API_KEY":"fake-auth-test"}',
+  );
   const claudeAuthHome = join(dir, "claude-auth");
   await mkdir(claudeAuthHome);
   await writeFile(
     join(claudeAuthHome, ".credentials.json"),
-    '{"token":"fake-claude-test"}',
+    '{"claudeAiOauth":{"accessToken":"fake-claude-access-test","refreshToken":"fake-claude-refresh-test","expiresAt":1893456000000,"scopes":["user:inference"]}}',
   );
   const script = join(dir, "fake.cjs");
   await writeFile(
@@ -47,10 +50,10 @@ else if(a.includes('--help')) console.log('--sandbox --skip-git-repo-check --eph
 else if(a[0]==='login'||a[0]==='auth') console.log('{"loggedIn":true}');
 else { let text=''; process.stdin.on('data',c=>text+=c); process.stdin.on('end',()=>{
 const t=JSON.parse(text.startsWith('{')?text:text.slice(text.indexOf('\\n')+1)); const input=t.input;
-if(input.mode==='credential-refresh')fs.writeFileSync(process.env.CODEX_HOME+'/auth.json',JSON.stringify({tokens:{access_token:'fresh-private-test'}}));
+if(input.mode==='credential-refresh')fs.writeFileSync(process.env.CODEX_HOME+'/auth.json',JSON.stringify({auth_mode:'apikey',OPENAI_API_KEY:'fresh-private-test'}));
 const credential=process.env.CODEX_HOME?JSON.parse(fs.readFileSync(process.env.CODEX_HOME+'/auth.json','utf8')):null;
-if(input.mode==='credential-stderr')console.error(credential.token);
-if(input.mode==='credential-stdout')input.answer=credential.token;
+if(input.mode==='credential-stderr')console.error(credential.OPENAI_API_KEY);
+if(input.mode==='credential-stdout')input.answer=credential.OPENAI_API_KEY;
 if(input.mode==='credential-refresh')input.answer='fresh-private-test';
 if(input.mode==='hang'){const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'}); fs.writeFileSync(input.pidFile,String(c.pid)); setInterval(()=>{},1000);}
 else if(input.mode==='large') process.stdout.write('x'.repeat(600000));
@@ -489,6 +492,49 @@ describe("agent adapter protocol and isolation", () => {
           )
         ).result,
       ).toEqual({ answer: "business-response" });
+    } finally {
+      await runtime.dispose();
+    }
+  });
+  it("reaps inherited-pipe descendants after successful leader exit, drains its output, then accepts the next task", async () => {
+    const f = await fixture();
+    const script = join(f.dir, "exiting-leader.cjs");
+    const pidFile = join(f.dir, "inheriting-pid");
+    await writeFile(
+      script,
+      `const {spawn}=require('node:child_process');const fs=require('node:fs');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{const input=JSON.parse(text).input;if(input.spawn){const descendant=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'});fs.writeFileSync(input.pidFile,String(descendant.pid));}process.stdout.write(JSON.stringify({result:{answer:input.answer,body:'z'.repeat(100000)},dataset:[]})+'\\n',()=>process.exit(0));});`,
+    );
+    const runtime = await prepareAgentAdapter({
+      adapter: "cmd",
+      cmd: `${process.execPath} ${script}`,
+      workdir: f.workdir,
+    });
+    try {
+      const result = await runAgentAdapter(
+        {
+          ...task({ spawn: true, pidFile, answer: "completed" }),
+          timeoutSec: 1,
+        },
+        runtime,
+      );
+      expect((result.result as any).answer).toBe("completed");
+      expect((result.result as any).body).toHaveLength(100000);
+      const { readFile } = await import("node:fs/promises");
+      const pid = Number(await readFile(pidFile, "utf8"));
+      for (let n = 0; n < 50; n++) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((r) => setTimeout(r, 10));
+        } catch {
+          break;
+        }
+      }
+      expect(() => process.kill(pid, 0)).toThrow();
+      const next = await runAgentAdapter(
+        task({ answer: "next-task" }),
+        runtime,
+      );
+      expect((next.result as any).answer).toBe("next-task");
     } finally {
       await runtime.dispose();
     }

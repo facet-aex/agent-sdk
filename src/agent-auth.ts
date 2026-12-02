@@ -30,7 +30,51 @@ export function containsProtectedValue(
   }
   return false;
 }
-async function credential(path: string): Promise<Buffer> {
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const nonempty = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+
+/** Only these credential forms are supported; arbitrary objects are not refreshes. */
+function supportedCredential(
+  value: unknown,
+  adapter: "codex" | "claude",
+): boolean {
+  if (!object(value)) return false;
+  if (adapter === "claude") {
+    const oauth = value.claudeAiOauth;
+    return (
+      object(oauth) &&
+      nonempty(oauth.accessToken) &&
+      nonempty(oauth.refreshToken) &&
+      typeof oauth.expiresAt === "number" &&
+      Number.isFinite(oauth.expiresAt) &&
+      oauth.expiresAt > 0 &&
+      Array.isArray(oauth.scopes) &&
+      oauth.scopes.length > 0 &&
+      oauth.scopes.every(nonempty)
+    );
+  }
+  const mode = value.auth_mode;
+  const tokens = value.tokens;
+  const apiKey = nonempty(value.OPENAI_API_KEY);
+  const oauth =
+    object(tokens) &&
+    nonempty(tokens.id_token) &&
+    nonempty(tokens.access_token) &&
+    nonempty(tokens.refresh_token) &&
+    (tokens.account_id == null || nonempty(tokens.account_id));
+  if (apiKey) return (mode == null || mode === "apikey") && tokens == null;
+  return (
+    (mode == null || mode === "chatgpt") &&
+    value.OPENAI_API_KEY == null &&
+    oauth
+  );
+}
+async function credential(
+  path: string,
+  adapter: "codex" | "claude",
+): Promise<Buffer> {
   let file;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -47,8 +91,7 @@ async function credential(path: string): Promise<Buffer> {
     if (total > MAX_CREDENTIAL_BYTES) throw credentialError();
     const result = bytes.subarray(0, total);
     const value: unknown = JSON.parse(result.toString("utf8"));
-    if (!value || typeof value !== "object" || Array.isArray(value))
-      throw credentialError();
+    if (!supportedCredential(value, adapter)) throw credentialError();
     return result;
   } catch {
     throw credentialError();
@@ -120,7 +163,7 @@ export async function prepareAgentAuth(
       )
     )
       throw credentialError();
-    const original = await credential(source);
+    const original = await credential(source, adapter);
     const output = await open(
       runtime,
       constants.O_WRONLY |
@@ -141,7 +184,7 @@ export async function prepareAgentAuth(
       async assertSafeOutput(text) {
         let current: Buffer;
         try {
-          current = await credential(runtime);
+          current = await credential(runtime, adapter);
         } catch {
           throw new Error(
             "Agent credential state is invalid; reconnect using the dedicated auth home",
@@ -156,13 +199,13 @@ export async function prepareAgentAuth(
         finished = true;
         let temporary: string | undefined;
         try {
-          const current = await credential(runtime);
+          const current = await credential(runtime, adapter);
           if (!current.equals(original)) {
             // Never replace a missing, substituted, or invalid original credential.
             const sourceInfo = await lstat(source);
             if (!sourceInfo.isFile() || sourceInfo.isSymbolicLink())
               throw persistError();
-            if (!(await credential(source)).equals(original))
+            if (!(await credential(source, adapter)).equals(original))
               throw persistError();
             temporary = join(
               sourceHome,

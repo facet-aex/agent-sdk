@@ -552,6 +552,9 @@ async function execute(
         ),
       ),
     );
+    // A descendant can retain the leader's pipes after it exits. Reap the
+    // remaining group now, then let close wait for already-buffered output.
+    child.on("exit", killGroup);
     child.on("close", (code) =>
       finish(
         code === 0
