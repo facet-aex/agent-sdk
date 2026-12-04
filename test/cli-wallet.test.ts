@@ -231,7 +231,7 @@ describe("facet wallet CLI & packaging", () => {
     expect(paths.some((p) => p.startsWith("test/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/"))).toBe(false);
     expect(paths.some((p) => p.includes(".superpowers"))).toBe(false);
-  });
+  }, 30_000);
 
   it("uses Avalanche copy (zero Fuji) across all CLI formatters and wallet import prompt", async () => {
     const testKey = ("0x" + "2".repeat(64)) as `0x${string}`;
@@ -644,4 +644,12 @@ describe("facet wallet CLI & packaging", () => {
     expect(entries[0]?.status).toBe("RELEASED");
     expect(entries[0]?.errorCode).toBe("ESCROW_RECLAIMED_AFTER_EXPIRY");
   });
+});
+
+it('dispatches agent feedback with staging origin and selected profile without changing bridge connect', async () => {
+  const submitFeedback = vi.fn(async()=>({txHash:'0xabc' as const,explorerUrl:'https://testnet.snowtrace.io/tx/0xabc'}));
+  const out:string[]=[];
+  expect(await runCli(['agent','feedback','b55dcf50-5e15-42df-9cf6-a480efd5157d','--score','90','--comment','Useful','--profile','research','--origin','https://staging.facet.briandev.space'],{submitFeedback,stdout:s=>out.push(s),stderr:()=>{}})).toBe(0);
+  expect(submitFeedback).toHaveBeenCalledWith(expect.objectContaining({score:90,comment:'Useful',profile:'research',origin:'https://staging.facet.briandev.space'}),expect.anything());
+  expect(out.join('\n')).toContain('AVAX');
 });

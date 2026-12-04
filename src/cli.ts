@@ -1,4 +1,16 @@
 #!/usr/bin/env node
+import {
+  connectAgent,
+  parseAgentConnectArgs,
+  type ConnectAgentOptions,
+  type BridgeDependencies,
+} from "./agent-bridge.js";
+import {
+  submitAgentFeedback,
+  type AgentFeedbackOptions,
+  type AgentFeedbackDependencies,
+  type AgentFeedbackResult,
+} from "./reputation.js";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
@@ -57,6 +69,12 @@ import {
 } from "./index.js";
 
 export interface CliDependencies {
+  submitFeedback?: (options: AgentFeedbackOptions, deps?: AgentFeedbackDependencies) => Promise<AgentFeedbackResult>;
+  connectAgent?: (
+    options: ConnectAgentOptions,
+    deps?: BridgeDependencies,
+  ) => Promise<void>;
+  readBridgeToken?: () => Promise<string>;
   walletStore?: WalletStore;
   policyStore?: PolicyStore;
   spendLedger?: SpendLedger;
@@ -229,7 +247,57 @@ export async function runCli(
     stdout(jsonOutput ? JSON.stringify(data, null, 2) : formatText());
   };
 
+  let bridgeToken = command === "agent"
+    ? argValue(rest, "--token") ?? env.FACET_BRIDGE_TOKEN ?? ""
+    : "";
   try {
+    if (command === "agent" && rest[0] === "feedback") {
+      const args = rest.slice(1);
+      assertNoSecretInArgv(args);
+      const runId = args[0];
+      const rawScore = argValue(args, "--score");
+      if (!runId || rawScore === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(rawScore)) {
+        throw new Error("Usage: facet agent feedback RUN_ID --score 0..100 [--comment TEXT] [--profile NAME] [--origin HTTPS_ORIGIN]. Comments are public; feedback requires native AVAX gas.");
+      }
+      const seen = new Set<string>();
+      for (let i = 1; i < args.length; i += 2) {
+        const flag = args[i]!;
+        if (!["--score", "--comment", "--profile", "--origin"].includes(flag) || args[i + 1] === undefined || seen.has(flag)) {
+          throw new Error("Unknown, duplicate, or missing feedback option.");
+        }
+        seen.add(flag);
+      }
+      const comment = argValue(args, "--comment");
+      const result = await (deps.submitFeedback ?? submitAgentFeedback)({
+        runId,
+        score: Number(rawScore),
+        ...(comment !== undefined ? { comment } : {}),
+        profile: resolveProfileName(argValue(args, "--profile"), env),
+        origin: argValue(args, "--origin") ?? env.FACET_ORIGIN ?? DEFAULT_FACET_ORIGIN,
+      }, {
+        env,
+        ...(deps.walletStore ? { walletStore: deps.walletStore } : {}),
+      });
+      emit(result, () => [
+        "Verified Agent Feedback on Avalanche",
+        `  Transaction: ${result.txHash}`,
+        `  Explorer: ${result.explorerUrl}`,
+        "  Gas: native AVAX (separate from USDC invocation policy). Comments are public.",
+      ].join("\n"));
+      return 0;
+    }
+    if (command === "agent") {
+      if (rest[0] !== "connect") {
+        throw new Error("Usage: facet agent connect --agent provider/name@1.0.0 --adapter codex|claude|cmd");
+      }
+      const options = parseAgentConnectArgs(rest.slice(1), env);
+      if (options.tokenStdin) {
+        options.token = await (deps.readBridgeToken ?? (() => defaultPromptSecret("Bridge token: ")))();
+      }
+      bridgeToken = options.token;
+      await (deps.connectAgent ?? connectAgent)(options, { env });
+      return 0;
+    }
     if (!command) {
       stderr(formatCliHelpText());
       return 1;
@@ -637,7 +705,8 @@ export async function runCli(
     stderr(formatCliHelpText());
     return 1;
   } catch (error) {
-    stderr(formatCliError(error));
+    const message = formatCliError(error);
+    stderr(bridgeToken ? message.split(bridgeToken).join("[REDACTED]") : message);
     return 1;
   }
 }

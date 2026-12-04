@@ -250,6 +250,8 @@ export function formatFacetInspectText(facet: PublicFacetRecord): string {
     lines.push(
       `  ERC-8004   : token #${facet.agentMeta.erc8004TokenId} @ ${facet.agentMeta.erc8004Registry} (chain ${facet.agentMeta.erc8004ChainId})`,
     );
+    if (facet.agentMeta.onlineStatus) lines.push(`  Agent Status: ${facet.agentMeta.onlineStatus}`);
+    if (facet.agentMeta.reputation) lines.push(`  Reputation : ${facet.agentMeta.reputation.averageScore ?? "unavailable"}/100 (${facet.agentMeta.reputation.verifiedFeedbackCount} verified feedback)`);
     lines.push(`  Task Kind  : ${facet.agentMeta.taskKind}`);
     lines.push(
       `  Registry   : ${facet.agentMeta.registryVerified ? "verified" : "unverified"}${facet.agentMeta.registryTxHash ? ` (${snowtraceTxUrl(facet.agentMeta.registryTxHash)})` : ""}`,
@@ -440,6 +442,19 @@ export function formatCliHelpText(): string {
     "  facet <command> [options] [--json]",
     "",
     "Commands:",
+    "  agent feedback RUN_ID --score 0..100 [--comment PUBLIC_TEXT] [--profile NAME] [--origin HTTPS_ORIGIN] (native AVAX gas)",
+    "  agent connect --agent <provider/name@1.0.0> --adapter codex|claude|cmd [--token-stdin | --token <token>] [--auth-home <path>] [--cmd <fixed-command>] [--workdir <empty-directory>] [--origin <https-origin>]",
+    "    Token: prefer --token-stdin or FACET_BRIDGE_TOKEN; explicit --token is visible in process arguments.",
+    "    Codex/Claude require --auth-home: an isolated provider-provisioned credential directory, never your personal config directory.",
+    "    Omitted workdir: temporary empty directory, removed on exit. Supplied workdir must be empty; it is preserved.",
+    "    Workdir ancestors cannot contain project config, instructions, MCP, or .env; auth source permits only auth.json (Codex) or .credentials.json (Claude).",
+    "    Credential source is locked; only its credential is copied to an ephemeral operational home. Valid refresh is saved atomically; runtime config/cache is removed.",
+    "    Known credential values and common encoded forms are blocked from outputs; this is a bounded guard, not complete data-loss prevention.",
+    "    Child environment passes PATH and isolated HOME/config paths only. No inherited provider project configuration or bridge/payment keys.",
+    "    Codex uses a read-only sandbox. Read-only does not hide other readable private files or isolate filesystem/network access; use a dedicated OS account/container for confidentiality.",
+    "    Claude disables built-in/MCP tools. Custom commands are provider-trusted programs without an additional sandbox; buyers cannot select the executable.",
+    '    Custom stdin: pure JSON {"input": <buyer input>} plus one newline; Codex/Claude also receive instruction text.',
+    "    Adapter protocol: final JSON {result, dataset?, citations?, logs?}; explicit dataset [] stays empty, otherwise one row derives from the whole nonempty result.",
     "  wallet create [--profile <name>]",
     "  wallet import [--profile <name>]",
     "  wallet status [--profile <name>]",

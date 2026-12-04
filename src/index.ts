@@ -350,3 +350,26 @@ export class FacetClient {
     return body.facet;
   }
 }
+
+export {
+  connectAgent,
+  parseVersionedAgentRef,
+  parseAgentConnectArgs,
+  type AgentRef,
+  type ConnectAgentOptions,
+  type BridgeDependencies,
+} from "./agent-bridge.js";
+export {
+  runAgentAdapter,
+  prepareAgentAdapter,
+  normalizeAgentResult,
+  parseAdapterCommand,
+  AgentAdapterError,
+  type AgentTask,
+  type AgentResult,
+  type AgentAdapterOptions,
+  type AdapterDependencies,
+  type PreparedAgentAdapter,
+} from "./agent-adapters.js";
+
+export { AGENT_REPUTATION_REGISTRY, AGENT_IDENTITY_REGISTRY, createFeedbackRpcClient, submitAgentFeedback, type AgentFeedbackOptions, type AgentFeedbackResult, type AgentFeedbackDependencies, type FeedbackRpcClient } from "./reputation.js";

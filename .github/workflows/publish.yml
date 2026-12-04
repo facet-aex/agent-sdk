@@ -6,6 +6,13 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      dist_tag:
+        description: "npm distribution tag (staging preserves existing latest)"
+        type: choice
+        options:
+          - staging
+          - latest
+        default: staging
       dry_run:
         description: "Run npm publish --dry-run instead of publishing"
         type: boolean
@@ -32,9 +39,12 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - name: Publish @facet-aex/cli via Trusted Publishing (OIDC)
+        env:
+          NPM_DIST_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.dist_tag || 'latest' }}
         run: |
+          case "$NPM_DIST_TAG" in staging|latest) ;; *) echo "Invalid npm distribution tag" >&2; exit 1 ;; esac
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
-            npm publish --dry-run --access public --loglevel verbose
+            npm publish --dry-run --access public --tag "$NPM_DIST_TAG" --loglevel verbose
           else
-            npm publish --provenance --access public --loglevel verbose
+            npm publish --provenance --access public --tag "$NPM_DIST_TAG" --loglevel verbose
           fi
