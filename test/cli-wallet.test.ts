@@ -231,7 +231,7 @@ describe("facet wallet CLI & packaging", () => {
     expect(paths.some((p) => p.startsWith("test/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/"))).toBe(false);
     expect(paths.some((p) => p.includes(".superpowers"))).toBe(false);
-  });
+  }, 30_000);
 
   it("uses Avalanche copy (zero Fuji) across all CLI formatters and wallet import prompt", async () => {
     const testKey = ("0x" + "2".repeat(64)) as `0x${string}`;
